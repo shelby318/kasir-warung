@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Kasir warung sederhana: produk, keranjang, kembalian, transaksi, dan catat utang pelanggan.">
+<title>Kasir Warung + Catat Utang</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  *{box-sizing:border-box}
+  :root{--hijau:#047857;--hijau-gelap:#065f46;--hijau-muda:#ecfdf5;--teks:#0f172a;--redup:#475569;--garis:#dbe4f0;--kuning:#fff7d6;--merah:#b91c1c;--merah-muda:#fef2f2}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f3f6fb;color:var(--teks)}
+  .wrap{max-width:760px;margin:0 auto;padding:18px 14px 40px}
+  header{background:linear-gradient(135deg,#064e3b,#059669);color:#fff;border-radius:22px;padding:22px 20px;box-shadow:0 12px 30px rgba(5,150,105,.2)}
+  header h1{font-size:27px;line-height:1.15;margin:0 0 8px}
+  header p{margin:0;color:#d1fae5;font-size:14px;line-height:1.55}
+  .badge{display:inline-block;margin-top:12px;margin-right:6px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:5px 10px;font-size:12px;font-weight:700;color:#fff;text-decoration:none}
+  .card{background:#fff;border:1px solid var(--garis);border-radius:18px;padding:18px;margin-top:16px;box-shadow:0 4px 18px rgba(15,23,42,.05)}
+  .card h2{font-size:17px;margin:0 0 6px}
+  .card p.ket{font-size:13px;line-height:1.55;color:var(--redup);margin:0 0 8px}
+  .ringkasan{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .kotak{background:var(--hijau-muda);border-radius:14px;padding:13px}
+  .kotak.utang{background:var(--kuning)}
+  .kotak span{display:block;font-size:12px;color:var(--redup);margin-bottom:4px}
+  .kotak strong{font-size:18px}
+  .produk-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  @media(min-width:620px){.produk-grid{grid-template-columns:repeat(3,1fr)}}
+  .produk{border:1px solid var(--garis);border-radius:14px;padding:12px;background:#fbfdff;text-align:left;cursor:pointer;width:100%}
+  .produk:active{transform:scale(.98)}
+  .produk .nama{font-weight:800;font-size:14px;display:block}
+  .produk .harga{color:var(--hijau);font-weight:800;font-size:14px;display:block;margin-top:4px}
+  .produk .hapus{float:right;color:var(--merah);font-size:12px;font-weight:700;background:none;border:0;cursor:pointer;padding:2px}
+  label{display:block;font-size:13px;font-weight:700;color:#334155;margin:12px 0 6px}
+  input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:12px;font-size:16px;background:#fff;color:var(--teks)}
+  input:focus{outline:3px solid #a7f3d0;border-color:var(--hijau)}
+  .dua{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  button{border:0;border-radius:12px;padding:13px 14px;font-size:15px;font-weight:800;cursor:pointer}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .utama{background:var(--hijau);color:#fff;width:100%;margin-top:14px}
+  .netral{background:#fff;color:#334155;border:1px solid #cbd5e1;width:100%;margin-top:10px}
+  .kuning{background:#f59e0b;color:#fff;width:100%;margin-top:10px}
+  .baris{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--garis);padding:10px 0}
+  .baris:last-child{border-bottom:0}
+  .baris .info{flex:1;min-width:0}
+  .baris .info strong{display:block;font-size:14px}
+  .baris .info span{font-size:12px;color:var(--redup)}
+  .qty{display:flex;align-items:center;gap:6px}
+  .qty button{width:34px;height:34px;padding:0;border-radius:10px;background:var(--hijau-muda);color:var(--hijau-gelap);font-size:18px}
+  .qty b{min-width:22px;text-align:center}
+  .subtotal{font-weight:800;white-space:nowrap}
+  .total-besar{display:flex;justify-content:space-between;font-size:18px;font-weight:900;margin-top:14px;padding-top:12px;border-top:2px dashed var(--garis)}
+  .kembalian{font-size:15px;font-weight:800;color:var(--hijau-gelap);margin-top:8px;text-align:right}
+  .kembalian.kurang{color:var(--merah)}
+  .kosong{color:var(--redup);font-size:13px;text-align:center;padding:14px 0}
+  .lunas{opacity:.55}
+  .lunas strong{text-decoration:line-through}
+  .tag{display:inline-block;font-size:11px;font-weight:800;border-radius:999px;padding:2px 8px;background:var(--kuning);color:#92400e}
+  .tag.ok{background:var(--hijau-muda);color:var(--hijau-gelap)}
+  .kecil{padding:8px 10px;font-size:13px;border-radius:10px;background:var(--hijau);color:#fff;white-space:nowrap}
+  .kecil.merah{background:#fff;color:var(--merah);border:1px solid #fecaca}
+  #pesan{min-height:20px;text-align:center;font-size:13px;font-weight:700;color:var(--hijau-gelap);margin-top:12px}
+  .catatan{background:var(--kuning);border:1px solid #fde68a;border-radius:16px;padding:15px;margin-top:16px;font-size:13px;line-height:1.6;color:#713f12}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>Kasir Warung</h1>
+    <p>Ketuk produk untuk masuk keranjang, hitung kembalian, simpan transaksi, dan catat utang pelanggan.</p>
+    <span class="badge" id="status-telegram">Memuat Telegram…</span>
+    <span class="badge" id="badge-contoh">Data contoh fiktif</span>
+  </header>
+
+  <section class="card" aria-live="polite">
+    <h2>Ringkasan Hari Ini</h2>
+    <div class="ringkasan">
+      <div class="kotak"><span>Penjualan hari ini</span><strong id="ringkas-penjualan">Rp0</strong></div>
+      <div class="kotak utang"><span>Total utang belum lunas</span><strong id="ringkas-utang">Rp0</strong></div>
+      <div class="kotak"><span>Transaksi hari ini</span><strong id="ringkas-transaksi">0</strong></div>
+      <div class="kotak utang"><span>Pelanggan berutang</span><strong id="ringkas-pelanggan">0</strong></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Produk</h2>
+    <p class="ket">Ketuk produk untuk menambah ke keranjang.</p>
+    <div class="produk-grid" id="daftar-produk"></div>
+    <div class="dua">
+      <div><label for="produk-nama">Nama produk baru</label><input id="produk-nama" type="text" placeholder="Contoh: Kopi Sachet"></div>
+      <div><label for="produk-harga">Harga (Rp)</label><input id="produk-harga" type="number" min="0" inputmode="numeric" placeholder="1500"></div>
+    </div>
+    <button class="netral" id="tambah-produk" type="button">Tambah Produk</button>
+  </section>
+
+  <section class="card">
+    <h2>Keranjang Kasir</h2>
+    <div id="daftar-keranjang"></div>
+    <div class="total-besar"><span>Total</span><span id="total-keranjang">Rp0</span></div>
+    <label for="bayar">Uang dibayar (Rp)</label>
+    <input id="bayar" type="number" min="0" inputmode="numeric" placeholder="50000">
+    <div class="kembalian" id="kembalian">Kembalian: Rp0</div>
+    <label for="pelanggan">Nama pelanggan (untuk utang)</label>
+    <input id="pelanggan" type="text" placeholder="Contoh: Bu Sari">
+    <button class="utama" id="simpan-transaksi" type="button">Simpan Transaksi Tunai</button>
+    <button class="kuning" id="catat-utang-keranjang" type="button">Catat Keranjang sebagai Utang</button>
+    <button class="netral" id="kosongkan-keranjang" type="button">Kosongkan Keranjang</button>
+  </section>
+
+  <section class="card">
+    <h2>Catat Utang Pelanggan</h2>
+    <div class="dua">
+      <div><label for="utang-nama">Nama pelanggan</label><input id="utang-nama" type="text" placeholder="Contoh: Pak Budi"></div>
+      <div><label for="utang-nominal">Nominal utang (Rp)</label><input id="utang-nominal" type="number" min="0" inputmode="numeric" placeholder="20000"></div>
+    </div>
+    <label for="utang-tanggal">Tanggal utang</label>
+    <input id="utang-tanggal" type="date">
+    <button class="utama" id="tambah-utang" type="button">Tambah Utang</button>
+    <div id="daftar-utang" style="margin-top:10px"></div>
+  </section>
+
+  <section class="card">
+    <h2>Transaksi Hari Ini</h2>
+    <div id="daftar-transaksi"></div>
+    <button class="netral" id="kosongkan-contoh" type="button">Kosongkan Data Contoh</button>
+  </section>
+
+  <div id="pesan" role="status"></div>
+  <aside class="catatan"><strong>Catatan:</strong> Data tersimpan lokal di perangkat ini (localStorage), tidak dikirim ke server. Hapus data browser akan menghapus catatan, jadi cadangkan catatan penting secara berkala.</aside>
+</main>
+
+<script>
+(function(){
+  "use strict";
+  var KUNCI = "kasir_warung_v1";
+  var BOT = "kasir_warung_bot";
+
+  function hariIni(){
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+  }
+  function idBaru(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+  function rupiah(n){
+    n = Math.round(Number(n) || 0);
+    return "Rp" + n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  }
+  function esc(s){
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function tanggalCantik(iso){
+    if(!iso) return "-";
+    var b = ["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
+    var p = iso.split("-");
+    if(p.length !== 3) return iso;
+    return Number(p[2]) + " " + b[Number(p[1])-1] + " " + p[0];
+  }
+
+  function dataContoh(){
+    return {
+      contoh: true,
+      produk: [
+        {id:idBaru(), nama:"Beras 1 kg", harga:14000},
+        {id:idBaru(), nama:"Minyak Goreng 1 L", harga:18000},
+        {id:idBaru(), nama:"Gula Pasir 1 kg", harga:16000},
+        {id:idBaru(), nama:"Telur 1 butir", harga:2500},
+        {id:idBaru(), nama:"Mie Instan", harga:3500},
+        {id:idBaru(), nama:"Kopi Sachet", harga:1500},
+        {id:idBaru(), nama:"Teh Celup", harga:6000},
+        {id:idBaru(), nama:"Sabun Cuci", harga:5000}
+      ],
+      transaksi: [],
+      utang: [
+        {id:idBaru(), nama:"Bu Sari (contoh)", nominal:25000, tanggal:hariIni(), lunas:false}
+      ]
+    };
+  }
+
+  var data;
+  try {
+    data = JSON.parse(localStorage.getItem(KUNCI)) || dataContoh();
+    if(!data.produk || !data.transaksi || !data.utang) data = dataContoh();
+  } catch(e){ data = dataContoh(); }
+
+  var keranjang = {}; // id produk -> jumlah
+
+  function simpan(){
+    try { localStorage.setItem(KUNCI, JSON.stringify(data)); } catch(e){}
+  }
+  function pesan(teks){
+    var el = document.getElementById("pesan");
+    el.textContent = teks;
+    setTimeout(function(){ if(el.textContent === teks) el.textContent = ""; }, 3500);
+  }
+  function produkById(id){
+    for(var i=0;i<data.produk.length;i++) if(data.produk[i].id === id) return data.produk[i];
+    return null;
+  }
+  function totalKeranjang(){
+    var total = 0;
+    Object.keys(keranjang).forEach(function(id){
+      var p = produkById(id);
+      if(p) total += p.harga * keranjang[id];
+    });
+    return total;
+  }
+  function isiKeranjang(){
+    return Object.keys(keranjang).map(function(id){
+      var p = produkById(id);
+      return p ? {nama:p.nama, harga:p.harga, jumlah:keranjang[id]} : null;
+    }).filter(Boolean);
+  }
+
+  function render(){
+    // Ringkasan
+    var tgl = hariIni();
+    var trxHariIni = data.transaksi.filter(function(t){ return t.tanggal === tgl; });
+    var penjualan = trxHariIni.reduce(function(s,t){ return s + t.total; }, 0);
+    var utangAktif = data.utang.filter(function(u){ return !u.lunas; });
+    var totalUtang = utangAktif.reduce(function(s,u){ return s + u.nominal; }, 0);
+    document.getElementById("ringkas-penjualan").textContent = rupiah(penjualan);
+    document.getElementById("ringkas-utang").textContent = rupiah(totalUtang);
+    document.getElementById("ringkas-transaksi").textContent = trxHariIni.length;
+    document.getElementById("ringkas-pelanggan").textContent = utangAktif.length;
+    document.getElementById("badge-contoh").style.display = data.contoh ? "" : "none";
+
+    // Produk
+    var dp = document.getElementById("daftar-produk");
+    dp.innerHTML = data.produk.length ? data.produk.map(function(p){
+      return '<div class="produk" role="button" tabindex="0" data-tambah="' + p.id + '">' +
+        '<button class="hapus" type="button" data-hapus-produk="' + p.id + '" aria-label="Hapus produk">✕</button>' +
+        '<span class="nama">' + esc(p.nama) + '</span>' +
+        '<span class="harga">' + rupiah(p.harga) + '</span></div>';
+    }).join("") : '<p class="kosong">Belum ada produk. Tambahkan di bawah.</p>';
+
+    // Keranjang
+    var isi = isiKeranjang();
+    var dk = document.getElementById("daftar-keranjang");
+    dk.innerHTML = isi.length ? Object.keys(keranjang).map(function(id){
+      var p = produkById(id); if(!p) return "";
+      return '<div class="baris"><div class="info"><strong>' + esc(p.nama) + '</strong><span>' + rupiah(p.harga) + ' / pcs</span></div>' +
+        '<div class="qty"><button type="button" data-kurang="' + id + '">−</button><b>' + keranjang[id] + '</b>' +
+        '<button type="button" data-tambah-qty="' + id + '">+</button></div>' +
+        '<span class="subtotal">' + rupiah(p.harga * keranjang[id]) + '</span></div>';
+    }).join("") : '<p class="kosong">Keranjang kosong. Ketuk produk di atas.</p>';
+
+    var total = totalKeranjang();
+    document.getElementById("total-keranjang").textContent = rupiah(total);
+    var bayar = Number(document.getElementById("bayar").value) || 0;
+    var kembali = bayar - total;
+    var elKembali = document.getElementById("kembalian");
+    if(total === 0){ elKembali.textContent = "Kembalian: Rp0"; elKembali.className = "kembalian"; }
+    else if(bayar === 0){ elKembali.textContent = "Masukkan uang dibayar"; elKembali.className = "kembalian"; }
+    else if(kembali < 0){ elKembali.textContent = "Uang kurang " + rupiah(-kembali); elKembali.className = "kembalian kurang"; }
+    else { elKembali.textContent = "Kembalian: " + rupiah(kembali); elKembali.className = "kembalian"; }
+    document.getElementById("simpan-transaksi").disabled = total === 0 || bayar < total;
+    document.getElementById("catat-utang-keranjang").disabled = total === 0;
+
+    // Utang
+    var du = document.getElementById("daftar-utang");
+    var utangUrut = data.utang.slice().sort(function(a,b){
+      if(a.lunas !== b.lunas) return a.lunas ? 1 : -1;
+      return a.tanggal < b.tanggal ? -1 : 1;
+    });
+    du.innerHTML = utangUrut.length ? utangUrut.map(function(u){
+      return '<div class="baris' + (u.lunas ? " lunas" : "") + '"><div class="info"><strong>' + esc(u.nama) + '</strong>' +
+        '<span>' + tanggalCantik(u.tanggal) + ' · </span><span class="tag' + (u.lunas ? " ok" : "") + '">' + (u.lunas ? "Lunas" : "Belum lunas") + '</span></div>' +
+        '<span class="subtotal">' + rupiah(u.nominal) + '</span>' +
+        (u.lunas ? "" : '<button class="kecil" type="button" data-lunas="' + u.id + '">Lunas</button>') +
+        '<button class="kecil merah" type="button" data-hapus-utang="' + u.id + '">Hapus</button></div>';
+    }).join("") : '<p class="kosong">Tidak ada catatan utang.</p>';
+
+    // Transaksi hari ini
+    var dt = document.getElementById("daftar-transaksi");
+    dt.innerHTML = trxHariIni.length ? trxHariIni.slice().reverse().map(function(t){
+      var rincian = t.item.map(function(i){ return esc(i.nama) + " ×" + i.jumlah; }).join(", ");
+      return '<div class="baris"><div class="info"><strong>' + rupiah(t.total) + '</strong><span>' + rincian + '</span></div>' +
+        '<span class="tag ok">Tunai</span></div>';
+    }).join("") : '<p class="kosong">Belum ada transaksi hari ini.</p>';
+  }
+
+  // Klik produk / tombol dinamis (delegasi)
+  document.addEventListener("click", function(ev){
+    var t = ev.target;
+    var hapusProduk = t.closest("[data-hapus-produk]");
+    if(hapusProduk){
+      ev.stopPropagation();
+      var pid = hapusProduk.getAttribute("data-hapus-produk");
+      data.produk = data.produk.filter(function(p){ return p.id !== pid; });
+      delete keranjang[pid];
+      data.contoh = false; simpan(); render(); pesan("Produk dihapus.");
+      return;
+    }
+    var tambah = t.closest("[data-tambah]");
+    if(tambah){
+      var id = tambah.getAttribute("data-tambah");
+      keranjang[id] = (keranjang[id] || 0) + 1;
+      render();
+      return;
+    }
+    var plus = t.closest("[data-tambah-qty]");
+    if(plus){ var a = plus.getAttribute("data-tambah-qty"); keranjang[a]++; render(); return; }
+    var minus = t.closest("[data-kurang]");
+    if(minus){
+      var b = minus.getAttribute("data-kurang");
+      keranjang[b]--;
+      if(keranjang[b] <= 0) delete keranjang[b];
+      render(); return;
+    }
+    var lunas = t.closest("[data-lunas]");
+    if(lunas){
+      var uid = lunas.getAttribute("data-lunas");
+      data.utang.forEach(function(u){ if(u.id === uid) u.lunas = true; });
+      simpan(); render(); pesan("Utang ditandai lunas.");
+      return;
+    }
+    var hapusUtang = t.closest("[data-hapus-utang]");
+    if(hapusUtang){
+      var hid = hapusUtang.getAttribute("data-hapus-utang");
+      data.utang = data.utang.filter(function(u){ return u.id !== hid; });
+      simpan(); render(); pesan("Catatan utang dihapus.");
+      return;
+    }
+  });
+
+  document.getElementById("bayar").addEventListener("input", render);
+
+  document.getElementById("tambah-produk").addEventListener("click", function(){
+    var nama = document.getElementById("produk-nama").value.trim();
+    var harga = Number(document.getElementById("produk-harga").value);
+    if(!nama || !(harga > 0)){ pesan("Isi nama produk dan harga yang benar."); return; }
+    data.produk.push({id:idBaru(), nama:nama, harga:Math.round(harga)});
+    data.contoh = false;
+    document.getElementById("produk-nama").value = "";
+    document.getElementById("produk-harga").value = "";
+    simpan(); render(); pesan("Produk ditambahkan.");
+  });
+
+  document.getElementById("simpan-transaksi").addEventListener("click", function(){
+    var total = totalKeranjang();
+    var bayar = Number(document.getElementById("bayar").value) || 0;
+    if(total === 0 || bayar < total){ pesan("Keranjang kosong atau uang bayar kurang."); return; }
+    data.transaksi.push({id:idBaru(), tanggal:hariIni(), item:isiKeranjang(), total:total, bayar:bayar, kembalian:bayar-total});
+    keranjang = {};
+    document.getElementById("bayar").value = "";
+    document.getElementById("pelanggan").value = "";
+    data.contoh = false;
+    simpan(); render(); pesan("Transaksi tersimpan. Kembalian " + rupiah(bayar-total) + ".");
+  });
+
+  document.getElementById("catat-utang-keranjang").addEventListener("click", function(){
+    var total = totalKeranjang();
+    var nama = document.getElementById("pelanggan").value.trim();
+    if(total === 0){ pesan("Keranjang masih kosong."); return; }
+    if(!nama){ pesan("Isi nama pelanggan untuk utang."); return; }
+    data.utang.push({id:idBaru(), nama:nama, nominal:total, tanggal:hariIni(), lunas:false});
+    keranjang = {};
+    document.getElementById("bayar").value = "";
+    document.getElementById("pelanggan").value = "";
+    data.contoh = false;
+    simpan(); render(); pesan("Utang " + nama + " sebesar " + rupiah(total) + " tercatat.");
+  });
+
+  document.getElementById("kosongkan-keranjang").addEventListener("click", function(){
+    keranjang = {}; document.getElementById("bayar").value = ""; render();
+  });
+
+  document.getElementById("tambah-utang").addEventListener("click", function(){
+    var nama = document.getElementById("utang-nama").value.trim();
+    var nominal = Number(document.getElementById("utang-nominal").value);
+    var tanggal = document.getElementById("utang-tanggal").value || hariIni();
+    if(!nama || !(nominal > 0)){ pesan("Isi nama pelanggan dan nominal utang yang benar."); return; }
+    data.utang.push({id:idBaru(), nama:nama, nominal:Math.round(nominal), tanggal:tanggal, lunas:false});
+    data.contoh = false;
+    document.getElementById("utang-nama").value = "";
+    document.getElementById("utang-nominal").value = "";
+    simpan(); render(); pesan("Utang tercatat.");
+  });
+
+  document.getElementById("kosongkan-contoh").addEventListener("click", function(){
+    data = {contoh:false, produk:[], transaksi:[], utang:[]};
+    keranjang = {};
+    simpan(); render(); pesan("Data contoh dikosongkan. Mulai isi produk warung Anda.");
+  });
+
+  document.getElementById("utang-tanggal").value = hariIni();
+  simpan();
+  render();
+
+  // Telegram Mini App
+  function statusTelegram(){
+    var el = document.getElementById("status-telegram");
+    var tg = window.Telegram && window.Telegram.WebApp;
+    var user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+    if(tg){ try{ tg.ready(); tg.expand(); }catch(e){} }
+    if(user && (user.first_name || user.username)){
+      el.textContent = "Telegram: " + (user.first_name || user.username);
+    } else if(tg && tg.initData){
+      el.textContent = "Telegram";
+    } else {
+      el.innerHTML = '<a href="https://t.me/' + BOT + '" style="color:#fff;text-decoration:none">Masuk dengan Telegram</a>';
+    }
+  }
+  statusTelegram();
+  setTimeout(statusTelegram, 600);
+})();
+</script>
+</body>
+</html>
