@@ -31,7 +31,7 @@
   .produk .harga{color:var(--hijau);font-weight:800;font-size:14px;display:block;margin-top:4px}
   .produk .hapus{float:right;color:var(--merah);font-size:12px;font-weight:700;background:none;border:0;cursor:pointer;padding:2px}
   label{display:block;font-size:13px;font-weight:700;color:#334155;margin:12px 0 6px}
-  input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:12px;font-size:16px;background:#fff;color:var(--teks)}
+  input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:12px;font-size:16px;background:#fff;color:var(--teks)}
   input:focus{outline:3px solid #a7f3d0;border-color:var(--hijau)}
   .dua{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   button{border:0;border-radius:12px;padding:13px 14px;font-size:15px;font-weight:800;cursor:pointer}
@@ -100,8 +100,13 @@
     <label for="bayar">Uang dibayar (Rp)</label>
     <input id="bayar" type="number" min="0" inputmode="numeric" placeholder="50000">
     <div class="kembalian" id="kembalian">Kembalian: Rp0</div>
+    <label for="sumber-pelanggan">Pelanggan</label>
+    <select id="sumber-pelanggan"><option value="baru">Pelanggan baru</option><option value="lama">Pelanggan lama</option></select>
+    <div id="pelanggan-lama-wrap" style="display:none"><label for="pelanggan-lama">Pilih pelanggan lama</label><select id="pelanggan-lama"></select></div>
     <label for="pelanggan">Nama pelanggan (untuk utang)</label>
     <input id="pelanggan" type="text" placeholder="Contoh: Bu Sari">
+    <label for="nomor-pelanggan">Nomor HP/WA pelanggan</label>
+    <input id="nomor-pelanggan" type="tel" inputmode="tel" placeholder="Contoh: 081234567890">
     <button class="utama" id="simpan-transaksi" type="button">Simpan Transaksi Tunai</button>
     <button class="kuning" id="catat-utang-keranjang" type="button">Catat Keranjang sebagai Utang</button>
     <button class="netral" id="kosongkan-keranjang" type="button">Kosongkan Keranjang</button>
@@ -171,6 +176,7 @@
         {id:idBaru(), nama:"Sabun Cuci", harga:5000}
       ],
       transaksi: [],
+      kontak: [{id:idBaru(), nama:"Bu Sari (contoh)", nomor:"081234567890"}],
       utang: [
         {id:idBaru(), nama:"Bu Sari (contoh)", nominal:25000, tanggal:hariIni(), lunas:false}
       ]
@@ -181,6 +187,7 @@
   try {
     data = JSON.parse(localStorage.getItem(KUNCI)) || dataContoh();
     if(!data.produk || !data.transaksi || !data.utang) data = dataContoh();
+    if(!data.kontak) data.kontak = [];
   } catch(e){ data = dataContoh(); }
 
   var keranjang = {}; // id produk -> jumlah
@@ -271,6 +278,10 @@
         '<button class="kecil merah" type="button" data-hapus-utang="' + u.id + '">Hapus</button></div>';
     }).join("") : '<p class="kosong">Tidak ada catatan utang.</p>';
 
+    var pl = document.getElementById("pelanggan-lama");
+    var terpilih = pl.value;
+    pl.innerHTML = data.kontak.length ? data.kontak.map(function(k){ return '<option value="' + k.id + '">' + esc(k.nama) + ' — ' + esc(k.nomor) + '</option>'; }).join("") : '<option value="">Belum ada pelanggan lama</option>';
+    if(terpilih) pl.value = terpilih;
     // Transaksi hari ini
     var dt = document.getElementById("daftar-transaksi");
     dt.innerHTML = trxHariIni.length ? trxHariIni.slice().reverse().map(function(t){
@@ -325,6 +336,17 @@
   });
 
   document.getElementById("bayar").addEventListener("input", render);
+  function pakaiKontak(){
+    var id = document.getElementById("pelanggan-lama").value;
+    var k = data.kontak.filter(function(x){ return x.id === id; })[0];
+    if(k){ document.getElementById("pelanggan").value = k.nama; document.getElementById("nomor-pelanggan").value = k.nomor; }
+  }
+  document.getElementById("sumber-pelanggan").addEventListener("change", function(){
+    var lama = this.value === "lama";
+    document.getElementById("pelanggan-lama-wrap").style.display = lama ? "" : "none";
+    if(lama) pakaiKontak(); else { document.getElementById("pelanggan").value=""; document.getElementById("nomor-pelanggan").value=""; }
+  });
+  document.getElementById("pelanggan-lama").addEventListener("change", pakaiKontak);
 
   document.getElementById("tambah-produk").addEventListener("click", function(){
     var nama = document.getElementById("produk-nama").value.trim();
@@ -354,10 +376,13 @@
     var nama = document.getElementById("pelanggan").value.trim();
     if(total === 0){ pesan("Keranjang masih kosong."); return; }
     if(!nama){ pesan("Isi nama pelanggan untuk utang."); return; }
-    data.utang.push({id:idBaru(), nama:nama, nominal:total, tanggal:hariIni(), lunas:false});
+    var nomor = document.getElementById("nomor-pelanggan").value.trim();
+    if(nomor && !data.kontak.some(function(k){ return k.nomor === nomor; })) data.kontak.push({id:idBaru(), nama:nama, nomor:nomor});
+    data.utang.push({id:idBaru(), nama:nama, nomor:nomor, nominal:total, tanggal:hariIni(), lunas:false});
     keranjang = {};
     document.getElementById("bayar").value = "";
     document.getElementById("pelanggan").value = "";
+    document.getElementById("nomor-pelanggan").value = "";
     data.contoh = false;
     simpan(); render(); pesan("Utang " + nama + " sebesar " + rupiah(total) + " tercatat.");
   });
@@ -379,7 +404,7 @@
   });
 
   document.getElementById("kosongkan-contoh").addEventListener("click", function(){
-    data = {contoh:false, produk:[], transaksi:[], utang:[]};
+    data = {contoh:false, produk:[], transaksi:[], utang:[], kontak:[]};
     keranjang = {};
     simpan(); render(); pesan("Data contoh dikosongkan. Mulai isi produk warung Anda.");
   });
