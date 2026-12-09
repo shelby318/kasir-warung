@@ -110,6 +110,7 @@
     <button class="utama" id="simpan-transaksi" type="button">Simpan Transaksi Tunai</button>
     <button class="kuning" id="catat-utang-keranjang" type="button">Catat Keranjang sebagai Utang</button>
     <button class="netral" id="kosongkan-keranjang" type="button">Kosongkan Keranjang</button>
+    <button class="utama" id="kirim-wa" type="button">Kirim ke WhatsApp</button>
   </section>
 
   <section class="card">
@@ -387,6 +388,14 @@
     simpan(); render(); pesan("Utang " + nama + " sebesar " + rupiah(total) + " tercatat.");
   });
 
+  document.getElementById("kirim-wa").addEventListener("click", function(){
+    var nomor = document.getElementById("nomor-pelanggan").value.replace(/[^0-9]/g,"");
+    if(nomor.indexOf("0")===0) nomor = "62" + nomor.slice(1);
+    if(!nomor){ pesan("Isi nomor HP/WA pelanggan dulu."); return; }
+    var isi = isiKeranjang().map(function(i){ return i.nama + " x" + i.jumlah + " = " + rupiah(i.harga*i.jumlah); }).join("\n");
+    var teks = "Halo, ini rincian belanja Anda:\n" + isi + "\nTotal: " + rupiah(totalKeranjang());
+    window.open("https://wa.me/" + nomor + "?text=" + encodeURIComponent(teks), "_blank");
+  });
   document.getElementById("kosongkan-keranjang").addEventListener("click", function(){
     keranjang = {}; document.getElementById("bayar").value = ""; render();
   });
