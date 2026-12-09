@@ -69,6 +69,7 @@
     <p>Ketuk produk untuk masuk keranjang, hitung kembalian, simpan transaksi, dan catat utang pelanggan.</p>
     <span class="badge" id="status-telegram">Memuat Telegram…</span>
     <span class="badge" id="badge-contoh">Data contoh fiktif</span>
+    <button class="badge" id="bagikan-aplikasi" type="button">Bagikan</button>
   </header>
 
   <section class="card" aria-live="polite">
@@ -132,7 +133,7 @@
 (function(){
   "use strict";
   var KUNCI = "kasir_warung_v1";
-  var BOT = "kasir_warung_bot";
+  var BOT = "kasir_warungku_bot";
 
   function hariIni(){
     var d = new Date();
@@ -401,6 +402,12 @@
       el.innerHTML = '<a href="https://t.me/' + BOT + '" style="color:#fff;text-decoration:none">Masuk dengan Telegram</a>';
     }
   }
+  document.getElementById("bagikan-aplikasi").addEventListener("click", function(){
+    var url = "https://t.me/" + BOT;
+    var teks = "Kasir Warung + Catat Utang";
+    if(navigator.share){ navigator.share({title:teks, text:teks, url:url}).catch(function(){}); }
+    else { window.open("https://t.me/share/url?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent(teks), "_blank"); }
+  });
   statusTelegram();
   setTimeout(statusTelegram, 600);
 })();
